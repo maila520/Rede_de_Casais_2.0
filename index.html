@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Encontro de Casais - Votação Romântica</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Configuração da Fonte Inter (padrão) -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f7f3f3; /* Fundo suave */ }
+    .main-bg { background-color: #761213; /* Bordô principal */ }
+    .text-accent { color: #FFD700; /* Dourado para destaque */ }
+    .border-accent { border-color: #FFD700; }
+    /* Efeito de brilho ao passar o mouse nos botões de voto */
+    .vote-btn:hover { box-shadow: 0 4px 15px rgba(255, 215, 0, 0.5); transform: translateY(-2px); }
+    .shadow-main { box-shadow: 0 10px 20px -5px rgba(118, 18, 19, 0.4); }
+  </style>
+</head>
+<body>
+  <div id="app" class="min-h-screen flex flex-col items-center p-4">
+    <!-- Header Romântico -->
+    <header class="main-bg w-full rounded-b-3xl shadow-lg p-6 text-center mb-8">
+      <h1 class="text-4xl font-extrabold text-white tracking-tight">
+        <span class="text-accent">♥</span> Encontro de Casais <span class="text-accent">♥</span>
+      </h1>
+      <p class="text-white mt-2 text-lg italic"> A Escolha dos Melhores Momentos </p>
+    </header>
+
+    <!-- Container Principal -->
+    <main class="w-full max-w-4xl bg-white p-6 md:p-10 rounded-xl shadow-2xl transition-all duration-500">
+      <!-- Tela de Loading/Notificação -->
+      <div id="statusMessage" class="text-center p-4 rounded-lg hidden transition-all duration-300"></div>
+
+      <!-- 1. Tela de Login/Seleção de Casal -->
+      <div id="loginScreen" class="space-y-6">
+        <h2 class="text-2xl font-bold text-gray-800 text-center mb-6">Quem está votando?</h2>
+        <div class="relative flex items-center justify-center">
+          <div class="absolute left-1/2 transform -translate-x-1/2 -top-10 text-6xl text-accent opacity-75">
+            <!-- Ícone de Aliança Simples SVG -->
+            <svg class="w-12 h-12 inline-block" fill="none" stroke="#FFD700" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M16 16v2h2v-2h-2zm-6 0v2h2v-2h-2zm-6 0v2h2v-2h-2zm-6 0v2h2v-2h-2zm12-4h2m-2 0a4 4 0 100-8 4 4 0 000 8zm-6 0h2m-2 0a4 4 0 100-8 4 4 0 000 8z"></path>
+            </svg>
+          </div>
+        </div>
+
+        <label for="coupleSelect" class="block text-lg font-medium text-gray-700">Selecione seu Casal:</label>
+        <select id="coupleSelect" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-2 border-gray-300 focus:outline-none focus:ring-4 focus:ring-red-200 focus:border-red-400 sm:text-lg rounded-xl transition duration-200">
+          <!-- Opções serão preenchidas via JS -->
+        </select>
+
+        <div id="adminPasswordInput" class="hidden mt-4 space-y-4">
+          <label for="adminPassword" class="block text-lg font-medium text-gray-700">Senha de Acesso ao Ranking:</label>
+          <input type="password" id="adminPassword" placeholder="Digite a senha" class="mt-1 block w-full pl-3 pr-10 py-3 text-base border-2 border-gray-300 focus:outline-none focus:ring-4 focus:ring-red-200 focus:border-red-400 sm:text-lg rounded-xl transition duration-200">
+        </div>
+
+        <button id="loginButton" class="w-full py-3 bg-red-600 main-bg text-white text-xl font-semibold rounded-xl hover:bg-red-700 transition duration-300 shadow-main mt-8"> Entrar e Votar </button>
+      </div>
+
+      <!-- 2. Tela de Votação -->
+      <div id="votingScreen" class="hidden">
+        <h2 class="text-3xl font-bold text-center text-gray-800 mb-6">Olá, <span id="voterNameDisplay" class="text-main-bg">Casal</span>!</h2>
+        <div id="currentVotingBlock">
+          <!-- Blocos de votação serão renderizados aqui -->
+        </div>
+
+        <p id="votingTimeMessage" class="text-center text-xl font-semibold mt-6 p-4 rounded-lg border-l-4 border-red-500 bg-red-50 text-red-700"></p>
+
+        <button onclick="renderRankingScreen()" id="viewRankingButton" class="hidden w-full py-3 mt-8 bg-red-500 text-white text-xl font-semibold rounded-xl hover:bg-red-600 transition duration-300"> Ver Ranking (Admin) </button>
+      </div>
+
+      <!-- 3. Tela de Ranking -->
+      <div id="rankingScreen" class="hidden">
+        <h2 class="text-3xl font-bold text-center text-main-bg mb-4">Placar Oficial (Domingo)</h2>
+        <p class="text-center text-gray-600 mb-8 italic">Vencedores por Categoria e Campeão Geral</p>
+
+        <!-- Vencedor Geral -->
+        <div class="p-6 main-bg text-white rounded-xl mb-8 text-center shadow-lg">
+          <h3 class="text-2xl font-bold mb-2">🏆 Casal Campeão Geral 🏆</h3>
+          <p id="overallWinner" class="text-4xl text-accent font-extrabold"></p>
+          <p id="overallVotes" class="mt-2 text-lg">Total de Votos: -</p>
+        </div>
+
+        <!-- Vencedores por Categoria -->
+        <div id="categoryWinners" class="space-y-6">
+          <h3 class="text-2xl font-bold text-gray-800 border-b pb-2 mb-4">Vencedores por Bloco</h3>
+          <!-- Resultados por categoria serão injetados aqui -->
+        </div>
+
+        <!-- Log de Votantes -->
+        <div class="mt-10 border-t pt-6">
+          <h3 class="text-2xl font-bold text-gray-800 mb-4">Registro de Votantes por Bloco</h3>
+          <ul id="votersLogList" class="space-y-2 text-gray-700 max-h-96 overflow-y-auto p-2 border rounded-lg bg-gray-50">
+            <!-- Log de quem votou será injetado aqui -->
+          </ul>
+        </div>
+
+        <button onclick="renderVotingScreen()" class="w-full py-3 mt-8 bg-gray-300 text-gray-800 text-xl font-semibold rounded-xl hover:bg-gray-400 transition duration-300"> Voltar </button>
+      </div>
+
+      <!-- Modal para Mensagens/Alertas (Customizada) -->
+      <div id="customModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white p-8 rounded-xl max-w-sm w-full shadow-2xl transform transition-all">
+          <h3 id="modalTitle" class="text-2xl font-bold text-main-bg mb-4"></h3>
+          <p id="modalMessage" class="text-gray-700 mb-6"></p>
+          <button onclick="document.getElementById('customModal').classList.add('hidden')" class="w-full py-2 bg-main-bg text-white font-semibold rounded-lg hover:opacity-90"> Entendi </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // -------------------------------
+    // CONFIGURAÇÕES IMPORTANTES (edite aqui)
+    // -------------------------------
+    // 1) Cole sua Master Key do JSONBin (X-Master-Key)
+    const JSONBIN_MASTER_KEY = '$2a$10$5MkP8u/0Aw44UKNpoB8BUOkAkRPRGOtsLwnCui5hJnuWP8ZeIbv9.';
+
+    // 2) Cole o Bin ID (o bin deve conter um objeto com: { "votes": [], "voters_log": [] })
+    const JSONBIN_BIN_ID = '6914f10fd0ea881f40e495c6';
+
+    // -------------------------------
+    // Variáveis de aplicação
+    // -------------------------------
+    let selectedVoter = '';
+    let isAdmin = false;
+    let allVotes = [];   // será carregado do jsonbin: data.votes
+    let voterLog = [];   // será carregado do jsonbin: data.voters_log
+    let currentBlock = null;
+    let pollIntervalId = null;
+
+    // Dados estáticos (não mexer aqui se não quiser)
+    const allCouples = [
+      "Elmano e Ana","Joabe e Gleide","Salomão e Nildete","Bonfim e Celma","Marcio e Eliene","Eric e Andreara","Luciano e Evelin","Leonardo e Adriana","Lindomar e Paula","Marcão e Viviane","Frances e Silvana","Jaciano e Patricia","Nailton e Jacira","Fábio e Marlene","Elisangela e Claudio","Natã e Maila","Deri e Naiana","Paulo e Giselia","Tony e Adriana","Mateus e Barbara","Silvio e Jeane","Elmo e Talita","Moises e Joice","Uelington e Lve","Beto e Lais","Adilma e André","Giliane e Roberto","Sheila e Esposo","Gomes e Graça","Antônio e Jucineide","Alex e Lúcia"
+    ];
+    const adminCouples = ["Natã e Maila", "Joabe e Gleide"];
+    const adminPassword = "Cafeteira";
+
+    // --- Ajuste de datas/horários para TESTES ---
+    // Hoje (12/11/2025) - getDay() em JS retorna 3 para quarta-feira.
+    // Para você testar hoje, definimos todos os blocos com 'day' igual ao dia atual
+    // e horários amplos (0-23) para que estejam abertos.
+    const todayJSGetDay = (new Date()).getDay(); // número usado pelo getDay() do navegador
+
+    const categories = [
+      { block: "Sexta Manhã", day: todayJSGetDay, timeStart: 0, timeEnd: 23, questions: [ "Casal mais engraçado", "Casal mais comunicativo do café", "Casal mais animado com o encontro", "Casal mais comilão" ] },
+      { block: "Sexta Noite",  day: todayJSGetDay, timeStart: 0, timeEnd: 23, questions: [ "Casal mais romântico", "Casal mais elegante", "Casal que mais demonstra amor em atitudes simples", "Casal mais tranquilo e Sereno" ] },
+      { block: "Sábado Manhã", day: todayJSGetDay, timeStart: 0, timeEnd: 23, questions: [ "Casal mais Apaixonado", "Casal mais Carinhoso", "Casal que demonstra a fé", "Casal mais sorridente" ] },
+      { block: "Sábado Noite", day: todayJSGetDay, timeStart: 0, timeEnd: 23, questions: [ "Casal inspiração", "Casal mais agradecido", "Casal mais fotogênico do Encontro", "Casal mais entrosado" ] }
+    ];
+
+    const rankingDay = 0; // Domingo (permanece domingo; para testes ranking será acessível apenas se for domingo ou admin)
+
+    // --- Referências DOM ---
+    const statusMessage = document.getElementById('statusMessage');
+    const loginScreen = document.getElementById('loginScreen');
+    const votingScreen = document.getElementById('votingScreen');
+    const rankingScreen = document.getElementById('rankingScreen');
+    const coupleSelect = document.getElementById('coupleSelect');
+    const loginButton = document.getElementById('loginButton');
+    const adminPasswordInput = document.getElementById('adminPasswordInput');
+    const adminPasswordElem = document.getElementById('adminPassword');
+    const voterNameDisplay = document.getElementById('voterNameDisplay');
+    const currentVotingBlockElem = document.getElementById('currentVotingBlock');
+    const votingTimeMessageElem = document.getElementById('votingTimeMessage');
+    const viewRankingButton = document.getElementById('viewRankingButton');
+    const customModal = document.getElementById('customModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalMessage = document.getElementById('modalMessage');
+
+    // --- Funções de UI ---
+    function showCustomModal(title, message) {
+      modalTitle.textContent = title;
+      modalMessage.textContent = message;
+      customModal.classList.remove('hidden');
+    }
+    function showStatusMessage(message, type = 'info') {
+      statusMessage.textContent = message;
+      statusMessage.classList.remove('hidden', 'bg-red-50', 'text-red-700', 'bg-green-50', 'text-green-700', 'bg-blue-50', 'text-blue-700');
+      if (type === 'error') {
+        statusMessage.classList.add('bg-red-50', 'text-red-700', 'border-red-500');
+      } else if (type === 'success') {
+        statusMessage.classList.add('bg-green-50', 'text-green-700', 'border-green-500');
+      } else {
+        statusMessage.classList.add('bg-blue-50', 'text-blue-700', 'border-blue-500');
+      }
+      setTimeout(() => statusMessage.classList.add('hidden'), 5000);
+    }
+    function changeScreen(screenId) {
+      loginScreen.classList.add('hidden');
+      votingScreen.classList.add('hidden');
+      rankingScreen.classList.add('hidden');
+      document.getElementById(screenId).classList.remove('hidden');
+    }
+    function populateCoupleSelect() {
+      coupleSelect.innerHTML = allCouples.map(couple => `<option value="${couple}">${couple}</option>`).join('');
+      coupleSelect.value = allCouples[0];
+    }
+
+    // -------------------------
+    // JSONBin Helpers (GET / PUT)
+    // -------------------------
+    async function fetchBinData() {
+      if (!JSONBIN_MASTER_KEY || JSONBIN_MASTER_KEY.includes('COLOQUE')) {
+        console.warn('JSONBin master key não configurada.');
+        return null;
+      }
+      if (!JSONBIN_BIN_ID || JSONBIN_BIN_ID.includes('COLOQUE')) {
+        console.warn('JSONBin BIN ID não configurado.');
+        return null;
+      }
+      try {
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
+          method: 'GET',
+          headers: {
+            'X-Master-Key': JSONBIN_MASTER_KEY
+          }
+        });
+        if (!res.ok) {
+          console.error('Erro ao ler bin:', res.status, await res.text());
+          return null;
+        }
+        const json = await res.json();
+        // A API devolve objeto com campo 'record' ou 'data' dependendo do endpoint; exemplo: { record: { votes: [], voters_log: [] } }
+        // Normalizamos:
+        const data = json.record || json.data || json; // fallback
+        return data;
+      } catch (err) {
+        console.error('Erro fetchBinData:', err);
+        return null;
+      }
+    }
+
+    async function putBinData(newData) {
+      if (!JSONBIN_MASTER_KEY || !JSONBIN_BIN_ID) {
+        console.warn('JSONBin não configurado. Não foi possível salvar.');
+        return false;
+      }
+      try {
+        // JSONBin v3 expects a body like: { "data": <your-data> }
+        const body = { data: newData };
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': JSONBIN_MASTER_KEY
+          },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) {
+          console.error('Erro ao atualizar bin:', res.status, await res.text());
+          return false;
+        }
+        return true;
+      } catch (err) {
+        console.error('Erro putBinData:', err);
+        return false;
+      }
+    }
+
+    // Polling para manter allVotes e voterLog atualizados (simula realtime)
+    async function startPollingBin(intervalMs = 5000) {
+      if (pollIntervalId) clearInterval(pollIntervalId);
+      // fetch immediately
+      await reloadDataFromBin();
+      pollIntervalId = setInterval(reloadDataFromBin, intervalMs);
+    }
+    async function reloadDataFromBin() {
+      const data = await fetchBinData();
+      if (data) {
+        // Esperamos arrays
+        allVotes = Array.isArray(data.votes) ? data.votes : [];
+        voterLog = Array.isArray(data.voters_log) ? data.voters_log : [];
+        // se estiver na tela de ranking, atualizar
+        if (!rankingScreen.classList.contains('hidden')) {
+          renderRankingResults();
+        }
+        // se estiver na tela de votação e já logado, atualizar blocos
+        if (!votingScreen.classList.contains('hidden')) {
+          renderVotingBlock();
+        }
+      }
+    }
+
+    // -------------------------
+    // Lógica de Voto (salvar em JSONBin)
+    // -------------------------
+    async function saveVote(category, votedCouple, blockName) {
+      try {
+        const now = new Date();
+        // obtém versão atual do bin (para evitar sobrescrever)
+        const data = (await fetchBinData()) || { votes: [], voters_log: [] };
+        if (!Array.isArray(data.votes)) data.votes = [];
+        if (!Array.isArray(data.voters_log)) data.voters_log = [];
+
+        // Verifica duplicidade mais uma vez
+        const existingVote = data.votes.find(v => v.voterCouple === selectedVoter && v.category === category);
+        if (existingVote) {
+          showCustomModal("Voto Duplicado", "Você já registrou um voto para esta categoria.");
+          return;
+        }
+
+        const voteObj = {
+          id: crypto.randomUUID ? crypto.randomUUID() : ('v-' + Date.now()),
+          voterCouple: selectedVoter,
+          category: category,
+          votedCouple: votedCouple,
+          timestamp: now.toISOString()
+        };
+        data.votes.push(voteObj);
+
+        // Atualiza log (um registro por casal por bloco; merge logic simples)
+        const logEntry = {
+          id: `${selectedVoter}-${blockName}`,
+          voterCouple: selectedVoter,
+          block: blockName,
+          timestamp: now.toISOString()
+        };
+        // Remove registro anterior do mesmo casal e bloco (se existir) e adiciona o novo
+        data.voters_log = data.voters_log.filter(l => !(l.voterCouple === selectedVoter && l.block === blockName));
+        data.voters_log.push(logEntry);
+
+        const ok = await putBinData({ votes: data.votes, voters_log: data.voters_log });
+        if (!ok) {
+          showCustomModal("Erro ao Votar", "Não foi possível registrar o seu voto no servidor. Tente novamente.");
+          return;
+        }
+
+        showStatusMessage(`Voto para "${votedCouple}" em "${category}" registrado com sucesso!`, 'success');
+        // Atualiza estado local e UI
+        allVotes = data.votes;
+        voterLog = data.voters_log;
+        renderVotingBlock();
+      } catch (error) {
+        console.error("Erro ao salvar voto:", error);
+        showCustomModal("Erro ao Votar", `Não foi possível registrar o seu voto. Detalhe: ${error.message}`);
+      }
+    }
+
+    // -------------------------
+    // Funções de tempo e render
+    // -------------------------
+    function getCurrentVotingBlock() {
+      const now = new Date();
+      const currentDay = now.getDay(); // 0=Dom,1=Seg,...,3=Qua etc
+      const currentHour = now.getHours();
+
+      // verifica day do ranking
+      if (currentDay === rankingDay) {
+        return { block: "Ranking", isOpen: true, message: "A votação encerrou! O placar final está disponível.", currentBlockData: null };
+      }
+
+      // percorre categorias procurando uma cujo day === currentDay
+      for (const blockData of categories) {
+        const isToday = blockData.day === currentDay;
+        if (isToday) {
+          const start = blockData.timeStart;
+          const end = blockData.timeEnd;
+          let isTimeValid = false;
+          if (start <= end) {
+            isTimeValid = currentHour >= start && currentHour <= end;
+          } else {
+            // intervalo que passa a meia-noite (ex: 18 -> 2)
+            isTimeValid = (currentHour >= start) || (currentHour <= end);
+          }
+          if (isTimeValid) {
+            return { block: blockData.block, isOpen: true, message: `O bloco de votação "${blockData.block}" está ABERTO!`, currentBlockData: blockData };
+          } else {
+            return { block: blockData.block, isOpen: false, message: `O bloco "${blockData.block}" está fechado. Próximo bloco abrirá às ${start}:00h ou Placar abre no Domingo!`, currentBlockData: blockData };
+          }
+        }
+      }
+      return { block: "Fechado", isOpen: false, message: "A votação está fechada. Volte nos horários programados (Sex/Sáb).", currentBlockData: null };
+    }
+
+    // Renderização das telas
+    function renderVotingScreen() {
+      changeScreen('votingScreen');
+      renderVotingBlock();
+    }
+
+    function renderVotingBlock() {
+      currentBlock = getCurrentVotingBlock();
+      votingTimeMessageElem.textContent = currentBlock.message;
+      const blockData = currentBlock.currentBlockData;
+      const hasVotedInBlock = voterLog.some(log => log.voterCouple === selectedVoter && log.block === currentBlock.block);
+
+      // Ranking case
+      if (currentBlock.block === 'Ranking') {
+        currentVotingBlockElem.innerHTML = '';
+        if (isAdmin) {
+          renderRankingScreen();
+        } else {
+          currentVotingBlockElem.innerHTML = `<p class="text-xl text-center text-gray-500 mt-6">O Placar Final será exibido para a administração.</p>`;
+        }
+        return;
+      }
+
+      // Block closed but user already voted
+      if (currentBlock.isOpen && hasVotedInBlock) {
+        currentVotingBlockElem.innerHTML = `
+          <div class="p-6 bg-green-50 rounded-xl border-2 border-green-300 text-center">
+            <p class="text-2xl font-bold text-green-700">✅ Votação Concluída!</p>
+            <p class="mt-2 text-lg text-green-600">Você já votou em todas as categorias de <strong>${currentBlock.block}</strong>.</p>
+            <p class="mt-4 text-sm text-gray-500">Aguarde o próximo bloco!</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Block open and ready to vote
+      if (currentBlock.isOpen && blockData) {
+        currentVotingBlockElem.innerHTML = `
+          <div class="p-4 rounded-lg main-bg text-white text-center shadow-md mb-6">
+            <h3 class="text-2xl font-bold">${blockData.block} - Votação Aberta</h3>
+            <p class="text-sm">Seu voto conta muito! Vote apenas uma vez por categoria.</p>
+          </div>
+          ${blockData.questions.map(question => renderCategoryVoting(question, blockData.block)).join('')}
+          <div class="p-4 bg-yellow-50 text-yellow-800 rounded-lg mt-6">
+            <p class="font-semibold">Lembrete:</p>
+            <p class="text-sm">Você não pode votar em si mesmo e seu voto será registrado em tempo real para controle.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Block closed
+      if (!currentBlock.isOpen) {
+        currentVotingBlockElem.innerHTML = `
+          <div class="p-6 bg-red-50 rounded-xl border-2 border-red-300 text-center">
+            <p class="text-2xl font-bold text-red-700">🔒 Bloco Fechado</p>
+            <p class="mt-2 text-lg text-red-600">A votação para o bloco <strong>${currentBlock.block}</strong> não está disponível neste momento ou dia.</p>
+            <p class="mt-4 text-sm text-gray-500">Consulte o horário de votação!</p>
+          </div>
+        `;
+      }
+    }
+
+    function renderCategoryVoting(category, blockName) {
+      const existingVote = allVotes.find(v => v.voterCouple === selectedVoter && v.category === category);
+      const isVoted = !!existingVote;
+      const votedCoupleName = existingVote ? existingVote.votedCouple : '';
+      const couplesOptions = allCouples
+        .filter(couple => couple !== selectedVoter)
+        .map(couple => {
+          const btnClass = (isVoted && couple === votedCoupleName)
+            ? 'bg-accent text-main-bg border border-main-bg shadow-xl'
+            : 'bg-gray-100 text-gray-800 hover:bg-red-100 hover:text-main-bg transition duration-200';
+          const disabledAttr = isVoted ? 'disabled' : '';
+          const checkMark = (isVoted && couple === votedCoupleName) ? '✅' : '';
+          return `<button data-couple="${couple}" data-category="${category}" data-block="${blockName}" class="vote-btn flex-grow py-2 px-3 m-1 text-sm rounded-lg font-medium ${btnClass}" ${disabledAttr} onclick="handleVote('${category}', '${couple}', '${blockName}')">${couple} ${checkMark}</button>`;
+        }).join('');
+
+      return `
+        <div class="border border-gray-200 p-4 rounded-xl mb-4 shadow-sm bg-white">
+          <h4 class="text-xl font-semibold text-main-bg mb-3">${category}</h4>
+          ${isVoted ? `<p class="text-green-600 font-bold mb-3">Seu voto: ${votedCoupleName} ✅</p>` : `<p class="text-gray-600 mb-3">Selecione o casal:</p>`}
+          <div class="flex flex-wrap justify-start">${couplesOptions}</div>
+        </div>
+      `;
+    }
+
+    // -------------------------
+    // Ação do clique no voto
+    // -------------------------
+    window.handleVote = function(category, votedCouple, blockName) {
+      if (!currentBlock || !currentBlock.isOpen) {
+        showCustomModal("Votação Fechada", "Este bloco de votação está fora do horário permitido.");
+        return;
+      }
+      if (votedCouple === selectedVoter) {
+        showCustomModal("Voto Inválido", "Você não pode votar em seu próprio casal!");
+        return;
+      }
+      const existingVote = allVotes.find(v => v.voterCouple === selectedVoter && v.category === category);
+      if (existingVote) {
+        showCustomModal("Voto Duplicado", "Você já registrou um voto para esta categoria.");
+        return;
+      }
+      saveVote(category, votedCouple, blockName);
+    }
+
+    // -------------------------
+    // Ranking
+    // -------------------------
+    window.renderRankingScreen = function() {
+      changeScreen('rankingScreen');
+      if (!isAdmin) {
+        const now = new Date();
+        if (now.getDay() !== rankingDay) {
+          showCustomModal("Acesso Restrito", "O Ranking só está disponível para a administração até o Domingo!");
+          changeScreen('votingScreen');
+          return;
+        }
+      }
+      renderRankingResults();
+    }
+
+    function renderRankingResults() {
+      // Agrupar votos por categoria e conta geral
+      const categoryResults = {};
+      const overallVoteCount = {};
+      allVotes.forEach(vote => {
+        if (!categoryResults[vote.category]) categoryResults[vote.category] = {};
+        categoryResults[vote.category][vote.votedCouple] = (categoryResults[vote.category][vote.votedCouple] || 0) + 1;
+        overallVoteCount[vote.votedCouple] = (overallVoteCount[vote.votedCouple] || 0) + 1;
+      });
+
+      // Vencedores por categoria
+      let categoryWinnersHTML = '';
+      categories.forEach(blockData => {
+        const blockContent = blockData.questions.map(category => {
+          const votes = categoryResults[category] || {};
+          let winner = 'N/A';
+          let maxVotes = 0;
+          Object.keys(votes).forEach(couple => {
+            if (votes[couple] > maxVotes) {
+              maxVotes = votes[couple];
+              winner = couple;
+            } else if (votes[couple] === maxVotes && maxVotes > 0) {
+              winner = `${winner} (Empate)`;
+            }
+          });
+          return `
+            <div class="p-3 border-b border-dashed border-gray-200">
+              <p class="font-medium text-gray-700">${category}</p>
+              <p class="text-lg font-bold ${maxVotes > 0 ? 'text-main-bg' : 'text-gray-400'}">
+                ${winner} <span class="text-sm font-normal">(${maxVotes} votos)</span>
+              </p>
+            </div>
+          `;
+        }).join('');
+        categoryWinnersHTML += `
+          <div class="bg-gray-100 p-4 rounded-xl shadow-inner">
+            <h4 class="text-xl font-bold text-gray-800 border-b border-gray-300 pb-2 mb-3">${blockData.block}</h4>
+            ${blockContent}
+          </div>
+        `;
+      });
+      document.getElementById('categoryWinners').innerHTML = categoryWinnersHTML;
+
+      // Vencedor geral
+      let overallWinnerCouple = 'Nenhum Voto Registrado';
+      let maxOverallVotes = 0;
+      Object.keys(overallVoteCount).forEach(couple => {
+        if (overallVoteCount[couple] > maxOverallVotes) {
+          maxOverallVotes = overallVoteCount[couple];
+          overallWinnerCouple = couple;
+        } else if (overallVoteCount[couple] === maxOverallVotes && maxOverallVotes > 0) {
+          overallWinnerCouple = `${overallWinnerCouple}, ${couple} (Empate)`;
+        }
+      });
+      document.getElementById('overallWinner').textContent = (overallWinnerCouple.includes("Empate") ? overallWinnerCouple : `${overallWinnerCouple} 🎉`);
+      document.getElementById('overallVotes').textContent = `Total de Votos: ${maxOverallVotes}`;
+
+      // Log de votantes
+      const logListElem = document.getElementById('votersLogList');
+      if (voterLog.length > 0) {
+        const logHTML = voterLog
+          .slice()
+          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+          .map(log => {
+            const dt = new Date(log.timestamp);
+            const date = dt.toLocaleDateString('pt-BR');
+            const time = dt.toLocaleTimeString('pt-BR');
+            return `<li class="p-2 bg-white rounded-md shadow-sm border-l-4 border-accent"><strong class="text-main-bg">${log.voterCouple}</strong> votou no bloco <span class="font-semibold">${log.block}</span> às ${time} em ${date}.</li>`;
+          }).join('');
+        logListElem.innerHTML = logHTML;
+      } else {
+        logListElem.innerHTML = '<li class="text-center text-gray-500 italic">Nenhum registro de votante encontrado ainda.</li>';
+      }
+    }
+
+    // -------------------------
+    // Login / Inicialização
+    // -------------------------
+    window.handleLogin = function() {
+      selectedVoter = coupleSelect.value;
+      voterNameDisplay.textContent = selectedVoter;
+
+      // se for admin, pede senha
+      if (adminCouples.includes(selectedVoter)) {
+        isAdmin = true;
+        const enteredPassword = adminPasswordElem.value;
+        if (enteredPassword === adminPassword) {
+          showStatusMessage(`Acesso Admin liberado para ${selectedVoter}.`, 'success');
+          viewRankingButton.classList.remove('hidden');
+          renderVotingScreen();
+        } else {
+          showCustomModal("Acesso Negado", "Senha incorreta para visualização do Ranking. Você pode votar normalmente.");
+          isAdmin = false;
+          viewRankingButton.classList.add('hidden');
+          renderVotingScreen();
+        }
+      } else {
+        isAdmin = false;
+        viewRankingButton.classList.add('hidden');
+        renderVotingScreen();
+      }
+    }
+
+    // Inicialização ao carregar DOM
+    document.addEventListener('DOMContentLoaded', async () => {
+      populateCoupleSelect();
+
+      coupleSelect.addEventListener('change', (e) => {
+        const selected = e.target.value;
+        if (adminCouples.includes(selected)) {
+          adminPasswordInput.classList.remove('hidden');
+        } else {
+          adminPasswordInput.classList.add('hidden');
+          adminPasswordElem.value = '';
+        }
+      });
+
+      loginButton.addEventListener('click', handleLogin);
+
+      // Inicializa dados do JsonBin e inicia polling
+      await startPollingBin(5000);
+
+      // Feedback
+      showStatusMessage('Aplicação pronta. Se o JSONBin estiver configurado, os votos serão salvos lá.', 'success');
+    });
+    
+  </script>
+</body>
+</html>
